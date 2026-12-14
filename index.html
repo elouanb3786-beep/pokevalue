@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>PokéValue — Cartes Pokémon</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d32;--panel2:#1d2943;--text:#f4f6fb;--muted:#aab5cc;--line:#2b3854;--accent:#8b7cff;--accent2:#39d6c3;--gold:#ffcf70}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#26305c 0,transparent 35%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0b1020eF;backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+nav{max-width:1120px;margin:auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.logo{font-size:21px;font-weight:900;letter-spacing:-.7px}.logo span{color:var(--accent2)}
+nav a{color:var(--muted);text-decoration:none;margin-left:18px;font-size:14px}nav a:hover{color:white}
+main{max-width:1120px;margin:auto;padding:38px 20px 70px}
+.hero{padding:34px 0 25px}.eyebrow{color:var(--accent2);font-weight:800;text-transform:uppercase;letter-spacing:2px;font-size:12px}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-2px;margin:12px 0}
+.hero p{color:var(--muted);max-width:620px;margin:14px 0 0}
+.panel{background:linear-gradient(145deg,#18223a,#111a2d);border:1px solid var(--line);border-radius:22px;padding:22px;margin:20px 0;box-shadow:0 18px 50px #0002}
+.searchrow{display:flex;gap:10px;flex-wrap:wrap}.searchrow input{flex:1;min-width:180px}
+input,select,button{font:inherit;border-radius:12px;border:1px solid var(--line);padding:13px 15px;background:#0d1528;color:var(--text)}
+input:focus,select:focus{outline:2px solid var(--accent)}
+button{cursor:pointer;background:var(--accent);border-color:transparent;font-weight:800}button:hover{filter:brightness(1.12)}button.secondary{background:var(--panel2);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:wait}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:13px;align-items:center}.tools select{min-width:135px}
+.status{color:var(--muted);font-size:14px;margin:14px 0 0;min-height:22px}
+.sectionhead{display:flex;align-items:end;justify-content:space-between;gap:15px;margin:34px 0 14px}
+h2{font-size:23px;margin:0;letter-spacing:-.5px}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:11px;cursor:pointer;transition:.18s;min-width:0}
+.card:hover{transform:translateY(-3px);border-color:#7569dc}
+.card img{width:100%;height:205px;object-fit:contain;background:#0d1528;border-radius:11px}
+.card .name{font-weight:800;margin:9px 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--muted);display:block;margin:0 2px}
+.empty{border:1px dashed var(--line);border-radius:16px;padding:25px;text-align:center;color:var(--muted)}
+.detail{display:none;grid-template-columns:minmax(150px,260px) 1fr;gap:22px;align-items:start}
+.detail.show{display:grid}.detail img{width:100%;max-height:380px;object-fit:contain;background:#0d1528;border-radius:15px}
+.detail h3{font-size:27px;margin:0 0 10px}.detail p{color:var(--muted);margin:7px 0}
+.pill{display:inline-block;background:#293455;color:#d9ddff;padding:5px 10px;border-radius:99px;font-size:12px;margin:3px}
+.notice{background:#28233a;border:1px solid #55477c;border-radius:14px;padding:13px 15px;color:#ded8ff;font-size:14px}
+.upload{display:flex;gap:15px;align-items:center;flex-wrap:wrap}.upload input{max-width:100%}.preview{width:110px;height:135px;object-fit:contain;background:#0d1528;border-radius:10px;display:none}
+footer{border-top:1px solid var(--line);padding:25px 20px;text-align:center;color:var(--muted);font-size:13px}
+@media(max-width:600px){nav a{margin-left:9px;font-size:12px}main{padding-top:22px}.panel{padding:16px}.detail.show{grid-template-columns:1fr 1fr;gap:13px}.detail h3{font-size:21px}.card img{height:170px}}
+</style>
+</head>
+<body>
+<header><nav><div class="logo">Poké<span>Value</span></div><div><a href="#recherche">Recherche</a><a href="#collection">Collection</a></div></nav></header>
+<main>
+<section class="hero">
+<div class="eyebrow">Le compagnon des collectionneurs</div>
+<h1>Tes cartes Pokémon.<br><span style="color:var(--accent2)">Au même endroit.</span></h1>
+<p>Recherche des cartes, consulte leurs informations et construis ta collection. Un catalogue multilingue pour mieux retrouver tes cartes.</p>
+</section>
+<section class="panel" id="recherche">
+<div class="sectionhead" style="margin-top:0"><div><h2>Rechercher une carte</h2><div class="muted">Par nom, en français ou dans une autre langue.</div></div></div>
+<div class="searchrow"><input id="query" placeholder="Ex. Pikachu, Dracaufeu, Mewtwo…" autocomplete="off"><button id="searchBtn">Rechercher</button></div>
+<div class="tools"><label class="muted" for="lang">Langue du catalogue</label><select id="lang"><option value="fr">Français</option><option value="en">English</option><option value="ja">日本語</option><option value="de">Deutsch</option><option value="es">Español</option><option value="it">Italiano</option></select><button class="secondary" id="randomBtn">Carte au hasard</button></div>
+<div class="status" id="status" role="status">Entre le nom d'une carte pour commencer.</div>
+<div class="grid" id="results"></div>
+</section>
+
+<section class="panel" id="fiche" style="display:none">
+<div class="sectionhead" style="margin-top:0"><h2>Fiche de la carte</h2><button class="secondary" id="closeDetail">Fermer</button></div>
+<div class="detail show" id="detail"></div>
+</section>
+
+<section class="panel" id="collection">
+<div class="sectionhead" style="margin-top:0"><div><h2>Ma collection</h2><div class="muted">Tes cartes enregistrées sur cet appareil.</div></div><span class="pill" id="count">0 carte</span></div>
+<div class="grid" id="collectionGrid"></div>
+</section>
+
+<section class="panel">
+<div class="sectionhead" style="margin-top:0"><div><h2>Ajouter avec une photo</h2><div class="muted">Prépare une photo de ta carte.</div></div></div>
+<div class="upload"><input type="file" id="photo" accept="image/*" capture="environment"><img id="preview" class="preview" alt="Aperçu de la photo"><div class="muted" id="photoText">La photo est affichée ici. La reconnaissance automatique n'est pas encore intégrée : utilise ensuite la recherche pour retrouver la carte.</div></div>
+</section>
+<div class="notice">À savoir : les informations des cartes proviennent de TCGdex. Les prix ne sont pas encore affichés, car PokéValue ne doit pas inventer de valeur. Une estimation fiable nécessitera une source de prix distincte et une distinction selon l'état et la version de la carte.</div>
+</main>
+<footer>PokéValue — Projet indépendant non affilié à The Pokémon Company. Données de cartes : TCGdex.</footer>
+<script>
+const API='https://api.tcgdex.net/v2/';
+const $=id=>document.getElementById(id);
+let collection=JSON.parse(localStorage.getItem('pokevalue_collection')||'[]');
+let currentLang='fr';
+function imgUrl(base){if(!base)return '';return base.endsWith('.png')||base.endsWith('.webp')?base:base+'/high.webp'}
+function setStatus(t){$('status').textContent=t}
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function cardTile(c){const im=imgUrl(c.image);return `<article class="card" data-id="${escapeHtml(c.id)}"><img loading="lazy" src="${escapeHtml(im)}" alt="${escapeHtml(c.name)}" onerror="this.style.opacity='.15'"><div class="name">${escapeHtml(c.name)}</div><small>N° ${escapeHtml(c.localId||'—')}</small></article>`}
+function bindTiles(root){root.querySelectorAll('.card').forEach(el=>el.addEventListener('click',()=>loadDetail(el.dataset.id)))}
+async function search(){
+ const q=$('query').value.trim();if(!q){setStatus('Écris le nom d’une carte.');return}
+ currentLang=$('lang').value;$('results').innerHTML='';setStatus('Recherche en cours…');$('searchBtn').disabled=true;
+ try{
+  const url=API+currentLang+'/cards?name='+encodeURIComponent(q)+'&pagination:itemsPerPage=24';
+  const r=await fetch(url);if(!r.ok)throw new Error('Réponse API '+r.status);
+  const data=await r.json();if(!Array.isArray(data)||!data.length){setStatus('Aucune carte trouvée. Essaie un autre nom ou une autre langue.');return}
+  $('results').innerHTML=data.map(cardTile).join('');bindTiles($('results'));setStatus(data.length+' résultat(s). Clique sur une carte pour voir sa fiche.');
+ }catch(e){setStatus('Impossible de joindre le catalogue pour le moment. Vérifie ta connexion puis réessaie.')}
+ finally{$('searchBtn').disabled=false}
+}
+async function loadDetail(id){
+ $('fiche').style.display='block';$('detail').innerHTML='<p>Chargement…</p>';window.location.hash='fiche';
+ try{
+  const r=await fetch(API+currentLang+'/cards/'+encodeURIComponent(id));if(!r.ok)throw new Error();
+  const c=await r.json();const set=c.set||{};const im=imgUrl(c.image);
+  const tags=[c.category,c.rarity,c.stage,c.suffix].filter(Boolean).map(x=>`<span class="pill">${escapeHtml(x)}</span>`).join('');
+  const saved=collection.some(x=>x.id===c.id&&x.lang===currentLang);
+  $('detail').innerHTML=`<img src="${escapeHtml(im)}" alt="${escapeHtml(c.name)}"><div><h3>${escapeHtml(c.name)}</h3>${tags}<p><b>Extension :</b> ${escapeHtml(set.name||'Non renseignée')}</p><p><b>Numéro :</b> ${escapeHtml(c.localId||'—')}</p><p><b>Illustrateur :</b> ${escapeHtml(c.illustrator||'Non renseigné')}</p><p><b>Langue :</b> ${escapeHtml(currentLang.toUpperCase())}</p><p><b>Identifiant :</b> ${escapeHtml(c.id)}</p><p class="muted">${escapeHtml(c.description||'')}</p><button id="saveCard" ${saved?'disabled':''}>${saved?'Déjà dans ma collection':'Ajouter à ma collection'}</button><p class="muted" style="font-size:12px">Aucun prix n'est affiché tant qu'une source de cotation vérifiable n'est pas connectée.</p></div>`;
+  $('saveCard').addEventListener('click',()=>{collection.push({id:c.id,name:c.name,image:c.image,localId:c.localId,lang:currentLang});saveCollection();$('saveCard').disabled=true;$('saveCard').textContent='Ajoutée à la collection'});
+ }catch(e){$('detail').innerHTML='<p>Impossible de charger cette fiche. Réessaie.</p>'}
+}
+function saveCollection(){localStorage.setItem('pokevalue_collection',JSON.stringify(collection));renderCollection()}
+function renderCollection(){
+ $('count').textContent=collection.length+' carte'+(collection.length>1?'s':'');
+ $('collectionGrid').innerHTML=collection.length?collection.map(cardTile).join(''):'<div class="empty">Ta collection est vide. Recherche une carte puis ajoute-la ici.</div>';
+ bindTiles($('collectionGrid'));
+}
+$('searchBtn').addEventListener('click',search);$('query').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+$('randomBtn').addEventListener('click',async()=>{currentLang=$('lang').value;setStatus('Chargement d’une carte au hasard…');try{let r=await fetch(API+currentLang+'/random/card');if(!r.ok)throw 0;let c=await r.json();$('query').value=c.name;await loadDetail(c.id);setStatus('Carte au hasard chargée.')}catch(e){setStatus('Carte au hasard indisponible pour le moment.')}});
+$('closeDetail').addEventListener('click',()=>{$('fiche').style.display='none'});
+$('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$('preview').src=u;$('preview').style.display='block';$('photoText').textContent='Photo chargée. La reconnaissance automatique sera ajoutée dans une prochaine version.'});
+renderCollection();
+</script>
+</body></html>
