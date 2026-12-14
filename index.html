@@ -68,11 +68,13 @@ footer{border-top:1px solid var(--line);padding:25px 20px;text-align:center;colo
 <div class="grid" id="collectionGrid"></div>
 </section>
 
-<section class="panel">
-<div class="sectionhead" style="margin-top:0"><div><h2>Ajouter avec une photo</h2><div class="muted">Prépare une photo de ta carte.</div></div></div>
-<div class="upload"><input type="file" id="photo" accept="image/*" capture="environment"><img id="preview" class="preview" alt="Aperçu de la photo"><div class="muted" id="photoText">La photo est affichée ici. La reconnaissance automatique n'est pas encore intégrée : utilise ensuite la recherche pour retrouver la carte.</div></div>
+<section class="panel" id="scanner">
+<div class="sectionhead" style="margin-top:0"><div><h2>Scanner expérimental</h2><div class="muted">Prends une photo nette du nom de la carte.</div></div></div>
+<div class="upload"><input type="file" id="photo" accept="image/*" capture="environment"><img id="preview" class="preview" alt="Aperçu de la carte"></div>
+<div class="tools"><button id="scanBtn">Lire le texte de la photo</button><span class="muted" id="scanStatus">Choisis une photo pour commencer.</span></div>
+<div class="panel" style="margin-top:14px;background:#0d1528"><label for="scanText"><b>Texte détecté (à vérifier)</b></label><input id="scanText" style="width:100%;margin-top:8px" placeholder="Le texte lu apparaîtra ici"><div class="muted" style="font-size:12px;margin-top:7px">Le scanner lit le texte imprimé, mais peut se tromper. Vérifie le nom avant de lancer la recherche.</div><button id="searchDetected" class="secondary" style="margin-top:12px">Rechercher ce nom</button></div>
 </section>
-<div class="notice">À savoir : les informations des cartes proviennent de TCGdex. Les prix ne sont pas encore affichés, car PokéValue ne doit pas inventer de valeur. Une estimation fiable nécessitera une source de prix distincte et une distinction selon l'état et la version de la carte.</div>
+<div class="notice">À savoir : les informations des cartes proviennent de TCGdex. Les prix Cardmarket sont affichés lorsqu'ils sont fournis par TCGdex. Ils restent indicatifs et ne tiennent pas compte de l'état précis de la carte.</div>
 </main>
 <footer>PokéValue — Projet indépendant non affilié à The Pokémon Company. Données de cartes : TCGdex.</footer>
 <script>
@@ -120,7 +122,25 @@ function renderCollection(){
 $('searchBtn').addEventListener('click',search);$('query').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
 $('randomBtn').addEventListener('click',async()=>{currentLang=$('lang').value;setStatus('Chargement d’une carte au hasard…');try{let r=await fetch(API+currentLang+'/random/card');if(!r.ok)throw 0;let c=await r.json();$('query').value=c.name;await loadDetail(c.id);setStatus('Carte au hasard chargée.')}catch(e){setStatus('Carte au hasard indisponible pour le moment.')}});
 $('closeDetail').addEventListener('click',()=>{$('fiche').style.display='none'});
-$('photo').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const u=URL.createObjectURL(f);$('preview').src=u;$('preview').style.display='block';$('photoText').textContent='Photo chargée. La reconnaissance automatique sera ajoutée dans une prochaine version.'});
+let selectedPhoto=null;
+$('photo').addEventListener('change',e=>{selectedPhoto=e.target.files[0]||null;if(!selectedPhoto)return;const u=URL.createObjectURL(selectedPhoto);$('preview').src=u;$('preview').style.display='block';$('scanStatus').textContent='Photo chargée. Appuie sur « Lire le texte de la photo ».';
+});
+$('scanBtn').addEventListener('click',async()=>{
+ if(!selectedPhoto){$('scanStatus').textContent='Choisis d’abord une photo.';return}
+ $('scanBtn').disabled=true;$('scanStatus').textContent='Lecture en cours… cela peut prendre un moment.';
+ try{
+  if(!window.Tesseract){await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=resolve;sc.onerror=reject;document.head.appendChild(sc)})}
+  const worker=await Tesseract.createWorker('fra+eng');
+  const result=await worker.recognize(selectedPhoto);
+  await worker.terminate();
+  const raw=(result.data.text||'').replace(/\n+/g,' ').replace(/\s{2,}/g,' ').trim();
+  $('scanText').value=raw;
+  $('scanStatus').textContent=raw?'Texte lu. Vérifie le nom dans le champ avant la recherche.':'Aucun texte lisible. Essaie une photo plus nette et mieux éclairée.';
+ }catch(err){$('scanStatus').textContent='Lecture indisponible. Tu peux saisir le nom dans la recherche classique.'}
+ finally{$('scanBtn').disabled=false}
+});
+$('searchDetected').addEventListener('click',()=>{const t=$('scanText').value.trim();if(!t){$('scanStatus').textContent='Aucun texte à rechercher.';return}const first=t.split(/\s{2,}/)[0].trim().slice(0,45);$('query').value=first;$('lang').value='fr';search();document.getElementById('recherche').scrollIntoView({behavior:'smooth'});});
+
 renderCollection();
 </script>
 </body></html>
