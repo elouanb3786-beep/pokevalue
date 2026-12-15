@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokéValue V5</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d32;--panel2:#202b45;--text:#f4f6ff;--muted:#aab5ce;--accent:#79a7ff;--line:#303d5c}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#111a31,#090d18 65%);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+header{padding:22px 16px 14px;text-align:center}h1{margin:0;font-size:30px}header p{margin:6px 0;color:var(--muted)}
+main{max-width:900px;margin:auto;padding:0 14px 40px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 16px}.tabs button,.action{border:0;border-radius:12px;padding:11px 15px;background:var(--panel2);color:var(--text);font-weight:650;cursor:pointer}.tabs button.active,.primary{background:var(--accent);color:#071326}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}.hidden{display:none!important}
+input,select{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#0d1426;color:var(--text);font-size:16px;margin:8px 0}
+button:disabled{opacity:.55;cursor:not-allowed}.muted{color:var(--muted);font-size:14px}.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:14px}.card{background:#0d1426;border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}.card img{width:100%;height:190px;object-fit:contain;background:#111a2d;border-radius:9px}.card h3{font-size:14px;margin:8px 0 4px}.card p{font-size:12px;color:var(--muted);margin:3px 0;overflow-wrap:anywhere}
+.card button{width:100%;margin-top:7px}.status{padding:10px 12px;border-radius:10px;background:#0d1426;color:var(--muted);margin-top:10px;white-space:pre-wrap}
+.preview{display:block;max-width:220px;max-height:280px;object-fit:contain;margin:12px auto;border-radius:12px}
+#detail img{width:min(260px,100%);display:block;margin:auto}footer{text-align:center;color:var(--muted);font-size:12px;padding:22px}
+@media(max-width:520px){h1{font-size:26px}.row{flex-direction:column;align-items:stretch}.card img{height:160px}}
+</style>
+</head>
+<body>
+<header><h1>⚡ PokéValue</h1><p>Recherche, collection et estimation de cartes Pokémon</p><p><strong>Version 5 — scanner amélioré</strong></p></header>
+<main>
+<nav class="tabs">
+<button class="active" data-tab="search">Recherche</button>
+<button data-tab="scanner">Scanner</button>
+<button data-tab="collection">Ma collection</button>
+</nav>
+
+<section id="search" class="panel">
+<h2>Rechercher une carte</h2>
+<input id="searchInput" placeholder="Ex. Pikachu, Dracaufeu…" autocomplete="off">
+<div class="row"><button class="action primary" id="searchBtn">Rechercher</button><select id="lang"><option value="fr">Français</option><option value="en">Anglais</option><option value="ja">Japonais</option><option value="de">Allemand</option><option value="es">Espagnol</option></select></div>
+<div id="searchStatus" class="status">Recherche dans la base TCGdex.</div>
+<div id="searchResults" class="grid"></div>
+</section>
+
+<section id="scanner" class="panel hidden">
+<h2>📷 Scanner une carte</h2>
+<p class="muted">Choisis une photo nette de la carte entière. Le scanner lit le texte, puis cherche les cartes correspondantes dans TCGdex.</p>
+<input id="photoInput" type="file" accept="image/*" capture="environment">
+<img id="preview" class="preview hidden" alt="Aperçu de la carte">
+<button class="action primary" id="scanBtn" disabled>Analyser la photo</button>
+<div id="scanStatus" class="status">Aucune photo sélectionnée.</div>
+<div id="scanResults" class="grid"></div>
+<p class="muted">Limite : ce scanner utilise de l'OCR (lecture de texte), pas une IA qui reconnaît visuellement les illustrations. La lumière, l'angle et les reflets peuvent fausser le résultat.</p>
+</section>
+
+<section id="collection" class="panel hidden">
+<h2>⭐ Ma collection</h2>
+<p class="muted">Les cartes ajoutées sont enregistrées sur cet appareil.</p>
+<div id="collectionResults" class="grid"></div>
+<button class="action" id="clearCollection">Vider ma collection</button>
+</section>
+
+<section id="detail" class="panel hidden">
+<button class="action" id="backBtn">← Retour</button>
+<div id="detailContent"></div>
+</section>
+</main>
+<footer>PokéValue V5 • Données de cartes : TCGdex • Prix affichés uniquement lorsqu'ils sont disponibles dans la base.</footer>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const API='https://api.tcgdex.net/v2/';
+const $=id=>document.getElementById(id);
+let currentTab='search', previousTab='search', worker=null, currentLang='fr';
+const STORAGE='pokevalue_v5_collection';
+function getCollection(){try{return JSON.parse(localStorage.getItem(STORAGE)||'[]')}catch{return []}}
+function saveCollection(items){localStorage.setItem(STORAGE,JSON.stringify(items))}
+function showTab(tab){
+ currentTab=tab;
+ document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+ ['search','scanner','collection','detail'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));
+ if(tab==='collection')renderCollection();
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function cardImage(c){return c.image?(c.image.endsWith('/high')?c.image:c.image+'/high'):''}
+function priceText(c){
+ const p=c.pricing?.cardmarket;
+ if(!p)return 'Prix non disponible';
+ const vals=[['Moyenne',p.avg],['Tendance',p.trend],['Moyenne holo',p.avgHolo]].filter(x=>typeof x[1]==='number');
+ return vals.length?vals.map(x=>x[0]+' : '+x[1].toFixed(2)+' €').join(' • '):'Prix non disponible';
+}
+function cardHtml(c,withPrice=true){
+ const img=cardImage(c);
+ return `<article class="card">${img?`<img loading="lazy" src="${esc(img)}" alt="${esc(c.name)}">`:''}<h3>${esc(c.name)}</h3><p>${esc(c.set?.name||c.setName||'')}</p>${withPrice?`<p>${esc(priceText(c))}</p>`:''}<button class="action" data-open="${esc(c.id)}">Voir la carte</button><button class="action" data-add="${esc(c.id)}">＋ Ajouter</button></article>`;
+}
+function attachCardButtons(root){
+ root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openCard(b.dataset.open));
+ root.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addCard(b.dataset.add));
+}
+async function searchCards(query,lang){
+ const url=API+lang+'/cards?name='+encodeURIComponent(query);
+ const r=await fetch(url);if(!r.ok)throw Error('Recherche indisponible ('+r.status+').');
+ return await r.json();
+}
+async function loadCard(id,lang=currentLang){
+ const r=await fetch(API+lang+'/cards/'+encodeURIComponent(id));
+ if(!r.ok)throw Error('Fiche carte indisponible.');
+ return await r.json();
+}
+async function runSearch(query,target,status){
+ if(!query.trim()){status.textContent='Écris un nom de Pokémon.';return}
+ status.textContent='Recherche en cours…';target.innerHTML='';
+ try{
+  const results=await searchCards(query.trim(),currentLang);
+  if(!Array.isArray(results)||!results.length){status.textContent='Aucune carte trouvée. Essaie un autre nom.';return}
+  status.textContent=results.length+' résultat(s) trouvé(s).';
+  target.innerHTML=results.slice(0,30).map(c=>cardHtml(c)).join('');
+  attachCardButtons(target);
+ }catch(e){status.textContent='Erreur : '+e.message+' Vérifie ta connexion internet.'}
+}
+$('searchBtn').onclick=()=>{currentLang=$('lang').value;runSearch($('searchInput').value,$('searchResults'),$('searchStatus'))};
+$('searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('searchBtn').click()});
+async function openCard(id){
+ previousTab=currentTab==='detail'?previousTab:currentTab;
+ $('detailContent').innerHTML='<p class="status">Chargement de la carte…</p>';
+ showTab('detail');
+ try{
+  const c=await loadCard(id,currentLang),img=cardImage(c);
+  $('detailContent').innerHTML=`<h2>${esc(c.name)}</h2>${img?`<img src="${esc(img)}" alt="${esc(c.name)}">`:''}<p>${esc(c.set?.name||'')}</p><p>${esc(c.rarity||'Rareté non indiquée')}</p><p><strong>${esc(priceText(c))}</strong></p><p class="muted">Les prix dépendent des données disponibles et ne constituent pas une estimation garantie du prix de vente.</p><button class="action primary" id="detailAdd">＋ Ajouter à ma collection</button>`;
+  $('detailAdd').onclick=()=>addCard(id);
+ }catch(e){$('detailContent').innerHTML='<p class="status">'+esc(e.message)+'</p>'}
+}
+$('backBtn').onclick=()=>showTab(previousTab);
+async function addCard(id){
+ try{
+  const c=await loadCard(id,currentLang),items=getCollection();
+  if(!items.some(x=>x.id===id)){items.push({id:c.id,name:c.name,image:cardImage(c),lang:currentLang});saveCollection(items)}
+  alert('Carte ajoutée à ta collection !');
+  if(currentTab==='collection')renderCollection();
+ }catch(e){alert('Impossible d’ajouter cette carte : '+e.message)}
+}
+function renderCollection(){
+ const root=$('collectionResults'),items=getCollection();
+ if(!items.length){root.innerHTML='<p class="muted">Ta collection est vide pour le moment.</p>';return}
+ root.innerHTML=items.map(c=>`<article class="card">${c.image?`<img loading="lazy" src="${esc(c.image)}" alt="${esc(c.name)}">`:''}<h3>${esc(c.name)}</h3><button class="action" data-open="${esc(c.id)}" data-lang="${esc(c.lang||'fr')}">Voir la carte</button><button class="action" data-remove="${esc(c.id)}">Retirer</button></article>`).join('');
+ root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{currentLang=b.dataset.lang;openCard(b.dataset.open)});
+ root.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{saveCollection(getCollection().filter(x=>x.id!==b.dataset.remove));renderCollection()});
+}
+$('clearCollection').onclick=()=>{if(confirm('Vider toute la collection enregistrée sur cet appareil ?')){saveCollection([]);renderCollection()}};
+
+$('photoInput').onchange=()=>{
+ const file=$('photoInput').files[0];$('scanResults').innerHTML='';
+ if(!file){$('scanBtn').disabled=true;$('preview').classList.add('hidden');return}
+ $('preview').src=URL.createObjectURL(file);$('preview').classList.remove('hidden');$('scanBtn').disabled=false;
+ $('scanStatus').textContent='Photo prête. Appuie sur « Analyser la photo ».';
+};
+function normalize(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function levenshtein(a,b){
+ const m=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){let prev=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const old=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=old}}
+ return m[b.length];
+}
+function extractCandidates(text){
+ const lines=text.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ const cleaned=lines.map(x=>x.replace(/[^A-Za-zÀ-ÿ0-9' -]/g,' ').replace(/\s+/g,' ').trim())
+  .filter(x=>x.length>=3&&x.length<=24&&!/^(hp|pv|basic|stage|niveau|evolves|evolution|weakness|resistance|retreat|trainer|pokemon|pokémon|illustrator|copyright)$/i.test(x));
+ const ranked=cleaned.map((s,i)=>({s,i,score:(/[A-Za-zÀ-ÿ]/.test(s)?2:0)+(s.length>=4&&s.length<=16?2:0)+(i<8?3:0)-(/[0-9]{3,}/.test(s)?3:0)})).sort((a,b)=>b.score-a.score);
+ return [...new Set(ranked.map(x=>x.s))].slice(0,8);
+}
+$('scanBtn').onclick=async()=>{
+ const file=$('photoInput').files[0];if(!file)return;
+ $('scanBtn').disabled=true;$('scanResults').innerHTML='';$('scanStatus').textContent='Lecture du texte… Cela peut prendre une minute.';
+ try{
+  const worker=await Tesseract.createWorker(['fra','eng'],1,{logger:m=>{if(m.status==='recognizing text')$('scanStatus').textContent='Lecture du texte : '+Math.round((m.progress||0)*100)+' %'}});
+  const image=await createImageBitmap(file),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  // On agrandit la partie supérieure, où se trouve généralement le nom.
+  const cropH=Math.floor(image.height*.42);canvas.width=Math.min(1800,image.width*2);canvas.height=Math.floor(cropH*canvas.width/image.width);
+  ctx.drawImage(image,0,0,image.width,cropH,0,0,canvas.width,canvas.height);
+  const result=await worker.recognize(canvas);await worker.terminate();
+  const candidates=extractCandidates(result.data.text);
+  if(!candidates.length){$('scanStatus').textContent='Je n’ai pas réussi à lire un nom. Essaie une photo plus nette, prise bien de face.';$('scanBtn').disabled=false;return}
+  $('scanStatus').textContent='Texte repéré : '+candidates.slice(0,4).join(' • ')+'\nRecherche des cartes possibles…';
+  // Requêtes de plusieurs mots repérés, puis dédoublonnage.
+  const found=new Map();
+  for(const candidate of candidates.slice(0,5)){
+   try{const arr=await searchCards(candidate,'fr');for(const c of arr.slice(0,8))if(!found.has(c.id))found.set(c.id,c)}catch{}
+  }
+  let results=[...found.values()];
+  if(!results.length){
+   // Essai d'une recherche simple sur les mots les plus longs.
+   const words=candidates.sort((a,b)=>b.length-a.length).slice(0,3);
+   for(const w of words){try{const arr=await searchCards(w,'fr');for(const c of arr.slice(0,6))if(!found.has(c.id))found.set(c.id,c)}catch{}}
+   results=[...found.values()];
+  }
+  if(!results.length){$('scanStatus').textContent='Aucune correspondance trouvée. Tu peux saisir le nom toi-même dans l’onglet Recherche.'}
+  else{
+   $('scanStatus').textContent='Voici les cartes correspondantes. Compare les images et choisis la bonne :';
+   $('scanResults').innerHTML=results.slice(0,12).map(c=>cardHtml(c)).join('');attachCardButtons($('scanResults'));
+  }
+ }catch(e){$('scanStatus').textContent='Le scanner n’a pas pu analyser cette photo : '+e.message+'. Vérifie la connexion et réessaie.'}
+ $('scanBtn').disabled=false;
+};
+</script>
+</body></html>
